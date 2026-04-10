@@ -10,9 +10,9 @@
   "scripts": {
     "start": "node bridge.mjs",
     "dev": "nodemon bridge.mjs",
-    "test": "NODE_OPTIONS='--experimental-vm-modules' jest",
-    "test:coverage": "NODE_OPTIONS='--experimental-vm-modules' jest --coverage",
-    "test:watch": "NODE_OPTIONS='--experimental-vm-modules' jest --watch",
+    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
+    "test:coverage": "node --experimental-vm-modules node_modules/jest/bin/jest.js --coverage",
+    "test:watch": "node --experimental-vm-modules node_modules/jest/bin/jest.js --watch",
     "lint": "eslint *.mjs src/ --ext .mjs,.js",
     "lint:fix": "eslint *.mjs src/ --ext .mjs,.js --fix",
     "format": "prettier --write \"**/*.{mjs,js,json,md}\"",

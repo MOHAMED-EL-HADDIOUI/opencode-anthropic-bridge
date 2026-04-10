@@ -34,8 +34,8 @@ describe('Bridge Server', () => {
   });
 
   describe('Health Check', () => {
-    it('should return health status on GET /', async () => {
-      const response = await fetch(`${baseUrl}/`);
+    it('should return health status on GET /health', async () => {
+      const response = await fetch(`${baseUrl}/health`);
       expect(response.status).toBe(200);
       
       const data = await response.json();
@@ -47,7 +47,11 @@ describe('Bridge Server', () => {
 
   describe('Models Endpoint', () => {
     it('should return list of models on GET /v1/models', async () => {
-      const response = await fetch(`${baseUrl}/v1/models`);
+      const response = await fetch(`${baseUrl}/v1/models`, {
+        headers: {
+          'Authorization': 'Bearer test-bridge-token'
+        }
+      });
       expect(response.status).toBe(200);
       
       const data = await response.json();
@@ -112,14 +116,14 @@ describe('Bridge Server', () => {
     });
 
     it('should include CORS headers', async () => {
-      const response = await fetch(`${baseUrl}/`);
+      const response = await fetch(`${baseUrl}/health`);
       expect(response.headers.get('access-control-allow-origin')).toBeDefined();
     });
   });
 
   describe('Security Headers', () => {
     it('should include security headers', async () => {
-      const response = await fetch(`${baseUrl}/`);
+      const response = await fetch(`${baseUrl}/health`);
       
       expect(response.headers.get('x-content-type-options')).toBe('nosniff');
       expect(response.headers.get('x-frame-options')).toBe('DENY');
@@ -164,7 +168,7 @@ describe('Bridge Server', () => {
       
       const data = await response.json();
       expect(data.error).toBe('Not found');
-    });
+    }, 5000); // 5 second timeout
   });
 });
 
