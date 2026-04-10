@@ -2,10 +2,9 @@
  * Bridge Server Tests
  */
 
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from '@jest/globals';
-import http from 'http';
+import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { fileURLToPath } from 'url';
-import { dirname, join } from 'path';
+import { dirname } from 'path';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -15,21 +14,17 @@ process.env.OPENCODE_API_KEY = 'test-opencode-key';
 process.env.BRIDGE_AUTH_TOKEN = 'test-bridge-token';
 process.env.PORT = '3457'; // Use different port for tests
 
-let server;
-let baseUrl;
+let baseUrl = `http://localhost:${process.env.PORT}`;
 
 describe('Bridge Server', () => {
   beforeAll(async () => {
     // Import the bridge module after setting env vars
-    const bridgeModule = await import('../bridge.mjs');
-    // Wait for server to start
-    await new Promise(resolve => setTimeout(resolve, 2000));
-    baseUrl = `http://localhost:${process.env.PORT}`;
-  });
-
-  afterAll(async () => {
-    if (server) {
-      server.close();
+    try {
+      await import('../bridge.mjs');
+      // Wait for server to start
+      await new Promise(resolve => setTimeout(resolve, 3000));
+    } catch (error) {
+      console.error('Failed to start bridge server:', error.message);
     }
   });
 
@@ -170,9 +165,7 @@ describe('Bridge Server', () => {
       expect(data.error).toBe('Not found');
     }, 5000); // 5 second timeout
   });
-});
 
-describe('Utility Functions', () => {
   describe('Rate Limiting', () => {
     it('should track request counts per session', async () => {
       // Rate limiting is tested indirectly through the API
