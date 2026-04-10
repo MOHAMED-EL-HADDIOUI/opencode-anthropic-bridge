@@ -1,6 +1,5 @@
 <div align="center">
-
-<img src="assets/logo.png" alt="OpenCode Bridge Logo" width="120" height="120">
+<img alt="OpenCode Bridge Logo" width="120" height="120" src="https://github.com/user-attachments/assets/4a1e852e-d901-4342-8a57-77bd08cc0490" />
 
 # 🌉 OpenCode → Anthropic Bridge
 
@@ -81,14 +80,14 @@
 
 ```bash
 # Clone the repository
-git clone https://github.com/yourusername/opencode-anthropic-bridge.git
+git clone https://github.com/MOHAMED-EL-HADDIOUI/opencode-anthropic-bridge.git
 cd opencode-anthropic-bridge
 
 # Install dependencies
 npm install
 
 # Configure environment
-cp .env.example .env
+cp .env.txt .env
 # Edit .env with your OpenCode API key
 
 # Start the bridge
@@ -185,17 +184,6 @@ curl -X POST http://localhost:3456/v1/messages \
 | `ALLOWED_ORIGINS` | ❌ | `*` | CORS origins |
 | `LOG_LEVEL` | ❌ | `info` | Logging level |
 
-### Example `.env` file
-
-```env
-OPENCODE_API_KEY=sk-your-opencode-key-here
-BRIDGE_AUTH_TOKEN=your-secure-bridge-token
-PORT=3456
-HOST=127.0.0.1
-DASHBOARD_ENABLED=true
-SWAGGER_ENABLED=true
-ALLOWED_ORIGINS=http://localhost:3000
-```
 
 ---
 
@@ -227,28 +215,6 @@ docker run -d \
   --env-file .env \
   opencode-bridge
 ```
-
----
-
-## ☁️ Cloud Deployment
-
-### Railway
-
-[![Deploy on Railway](https://railway.app/button.svg)](https://railway.app/template/your-template)
-
-### Render
-
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy)
-
-### Fly.io
-
-```bash
-fly launch
-fly secrets set OPENCODE_API_KEY=sk-xxx
-fly secrets set BRIDGE_AUTH_TOKEN=secret
-fly deploy
-```
-
 ---
 
 ## 🛠️ CLI Tool
