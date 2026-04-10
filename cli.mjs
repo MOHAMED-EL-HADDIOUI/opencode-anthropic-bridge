@@ -56,7 +56,7 @@ program
 
     console.log(chalk.gray(`   Port: ${options.port}`));
     console.log(chalk.gray(`   Host: ${options.host}`));
-    console.log(chalk.gray(`   Model: opencode/minimax-m2.5-free\n`));
+    console.log(chalk.gray('   Model: opencode/minimax-m2.5-free\n'));
 
     if (options.daemon) {
       console.log(chalk.blue('Running as daemon...'));
@@ -144,8 +144,8 @@ program
     console.log(chalk.gray('   opencode-bridge start\n'));
     
     console.log(chalk.yellow('4. Use with Claude Code:'));
-    console.log(chalk.gray('   ANTHROPIC_BASE_URL=http://localhost:3456 \\\'));
-    console.log(chalk.gray('   ANTHROPIC_AUTH_TOKEN=your-secret-token \\\'));
+    console.log(chalk.gray('   ANTHROPIC_BASE_URL=http://localhost:3456 \\'));
+    console.log(chalk.gray('   ANTHROPIC_AUTH_TOKEN=your-secret-token \\'));
     console.log(chalk.gray('   claude\n'));
     
     console.log(chalk.green('✅ Setup complete!'));

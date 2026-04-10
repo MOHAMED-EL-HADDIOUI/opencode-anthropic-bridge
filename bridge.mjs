@@ -18,56 +18,56 @@
  *   ANTHROPIC_BASE_URL=http://localhost:3456 ANTHROPIC_AUTH_TOKEN=secret claude
  */
 
-import http from "http"
-import { createOpencode } from "@opencode-ai/sdk"
-import { readFileSync, existsSync } from "fs"
-import { dirname, join } from "path"
+import http from 'http';
+import { createOpencode } from '@opencode-ai/sdk';
+import { readFileSync, existsSync } from 'fs';
+import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 
 
-const __filename = fileURLToPath(import.meta.url)
-const __dirname = dirname(__filename)
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
 
 
 // ─── CONFIG ────────────────────────────────────────────────────────────────
 
-const PORT = parseInt(process.env.PORT || "3456", 10)
-const HOST = process.env.HOST || "127.0.0.1"
-const DASHBOARD_ENABLED = process.env.DASHBOARD_ENABLED !== "false"
-const SWAGGER_ENABLED = process.env.SWAGGER_ENABLED !== "false"
+const PORT = parseInt(process.env.PORT || '3456', 10);
+const HOST = process.env.HOST || '127.0.0.1';
+const DASHBOARD_ENABLED = process.env.DASHBOARD_ENABLED !== 'false';
+const SWAGGER_ENABLED = process.env.SWAGGER_ENABLED !== 'false';
 
 // OpenCode Zen API key - REQUIRED via environment variable
-const OPENCODE_API_KEY = process.env.OPENCODE_API_KEY
+const OPENCODE_API_KEY = process.env.OPENCODE_API_KEY;
 if (!OPENCODE_API_KEY) {
-  console.error("FATAL: OPENCODE_API_KEY environment variable is required")
-  console.error("Get your API key at: https://opencode.ai/zen")
-  process.exit(1)
+  console.error('FATAL: OPENCODE_API_KEY environment variable is required');
+  console.error('Get your API key at: https://opencode.ai/zen');
+  process.exit(1);
 }
 
 // Bridge authentication token - REQUIRED via environment variable
-const BRIDGE_AUTH_TOKEN = process.env.BRIDGE_AUTH_TOKEN
+const BRIDGE_AUTH_TOKEN = process.env.BRIDGE_AUTH_TOKEN;
 if (!BRIDGE_AUTH_TOKEN) {
-  console.error("FATAL: BRIDGE_AUTH_TOKEN environment variable is required")
-  process.exit(1)
+  console.error('FATAL: BRIDGE_AUTH_TOKEN environment variable is required');
+  process.exit(1);
 }
 
-const FREE_PROVIDER_ID = "opencode"
-const FREE_MODEL_ID    = "minimax-m2.5-free"
+const FREE_PROVIDER_ID = 'opencode';
+const FREE_MODEL_ID    = 'minimax-m2.5-free';
 
 // Map Claude model names → keep same free model regardless of what CLI requests
 const MODEL_MAP = {
-  "claude-opus-4-5":              FREE_MODEL_ID,
-  "claude-sonnet-4-5":            FREE_MODEL_ID,
-  "claude-haiku-4-5":             FREE_MODEL_ID,
-  "claude-3-5-sonnet-20241022":   FREE_MODEL_ID,
-  "claude-3-5-haiku-20241022":    FREE_MODEL_ID,
-  "claude-3-opus-20240229":       FREE_MODEL_ID,
-  "claude-3-sonnet-20240229":     FREE_MODEL_ID,
-  "claude-3-haiku-20240307":      FREE_MODEL_ID,
-}
+  'claude-opus-4-5':              FREE_MODEL_ID,
+  'claude-sonnet-4-5':            FREE_MODEL_ID,
+  'claude-haiku-4-5':             FREE_MODEL_ID,
+  'claude-3-5-sonnet-20241022':   FREE_MODEL_ID,
+  'claude-3-5-haiku-20241022':    FREE_MODEL_ID,
+  'claude-3-opus-20240229':       FREE_MODEL_ID,
+  'claude-3-sonnet-20240229':     FREE_MODEL_ID,
+  'claude-3-haiku-20240307':      FREE_MODEL_ID,
+};
 
 // Allowed CORS origins
-const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "").split(",").filter(Boolean)
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '').split(',').filter(Boolean);
 
 // ─── ANALYTICS & METRICS ───────────────────────────────────────────────────
 
@@ -79,21 +79,21 @@ const analytics = {
   requestsByHour: new Map(),
   errors: [],
   startTime: Date.now()
-}
+};
 
 function trackRequest(sessionKey, model, inputTokens, outputTokens, error = null) {
-  analytics.totalRequests++
-  analytics.totalTokens.input += inputTokens
-  analytics.totalTokens.output += outputTokens
+  analytics.totalRequests++;
+  analytics.totalTokens.input += inputTokens;
+  analytics.totalTokens.output += outputTokens;
   
   // Track by model
-  const modelCount = analytics.requestsByModel.get(model) || 0
-  analytics.requestsByModel.set(model, modelCount + 1)
+  const modelCount = analytics.requestsByModel.get(model) || 0;
+  analytics.requestsByModel.set(model, modelCount + 1);
   
   // Track by hour
-  const hour = new Date().toISOString().slice(0, 13)
-  const hourCount = analytics.requestsByHour.get(hour) || 0
-  analytics.requestsByHour.set(hour, hourCount + 1)
+  const hour = new Date().toISOString().slice(0, 13);
+  const hourCount = analytics.requestsByHour.get(hour) || 0;
+  analytics.requestsByHour.set(hour, hourCount + 1);
   
   // Track session
   if (!analytics.sessions.has(sessionKey)) {
@@ -102,13 +102,13 @@ function trackRequest(sessionKey, model, inputTokens, outputTokens, error = null
       tokens: { input: 0, output: 0 },
       firstSeen: Date.now(),
       lastSeen: Date.now()
-    })
+    });
   }
-  const session = analytics.sessions.get(sessionKey)
-  session.requests++
-  session.tokens.input += inputTokens
-  session.tokens.output += outputTokens
-  session.lastSeen = Date.now()
+  const session = analytics.sessions.get(sessionKey);
+  session.requests++;
+  session.tokens.input += inputTokens;
+  session.tokens.output += outputTokens;
+  session.lastSeen = Date.now();
   
   // Track errors
   if (error) {
@@ -117,17 +117,17 @@ function trackRequest(sessionKey, model, inputTokens, outputTokens, error = null
       sessionKey,
       model,
       error: error.message || error
-    })
+    });
     // Keep only last 100 errors
     if (analytics.errors.length > 100) {
-      analytics.errors.shift()
+      analytics.errors.shift();
     }
   }
 }
 
 function getAnalytics() {
-  const now = Date.now()
-  const uptime = now - analytics.startTime
+  const now = Date.now();
+  const uptime = now - analytics.startTime;
   
   return {
     uptime,
@@ -139,112 +139,113 @@ function getAnalytics() {
     requestsByHour: Object.fromEntries(analytics.requestsByHour),
     recentErrors: analytics.errors.slice(-10),
     sessions: Array.from(analytics.sessions.entries()).map(([key, data]) => ({
-      key: key.slice(0, 8) + "...",
+      key: key.slice(0, 8) + '...',
       requests: data.requests,
       tokens: data.tokens,
       lastSeen: new Date(data.lastSeen).toISOString()
     }))
-  }
+  };
 }
 
 function formatUptime(ms) {
-  const seconds = Math.floor(ms / 1000)
-  const minutes = Math.floor(seconds / 60)
-  const hours = Math.floor(minutes / 60)
-  const days = Math.floor(hours / 24)
+  const seconds = Math.floor(ms / 1000);
+  const minutes = Math.floor(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  const days = Math.floor(hours / 24);
   
-  if (days > 0) return `${days}d ${hours % 24}h ${minutes % 60}m`
-  if (hours > 0) return `${hours}h ${minutes % 60}m ${seconds % 60}s`
-  if (minutes > 0) return `${minutes}m ${seconds % 60}s`
-  return `${seconds}s`
+  if (days > 0) return `${days}d ${hours % 24}h ${minutes % 60}m`;
+  if (hours > 0) return `${hours}h ${minutes % 60}m ${seconds % 60}s`;
+  if (minutes > 0) return `${minutes}m ${seconds % 60}s`;
+  return `${seconds}s`;
 }
 
 // ─── RATE LIMITING ────────────────────────────────────────────────────────
 
-const requestCounts = new Map()
-const RATE_LIMIT_WINDOW = 60000 // 1 minute
-const RATE_LIMIT_MAX = 100 // requests per window
+const requestCounts = new Map();
+const RATE_LIMIT_WINDOW = 60000; // 1 minute
+const RATE_LIMIT_MAX = 100; // requests per window
 
 function checkRateLimit(sessionKey) {
-  const now = Date.now()
-  const key = `rate:${sessionKey}`
+  const now = Date.now();
+  const key = `rate:${sessionKey}`;
   
   if (!requestCounts.has(key)) {
-    requestCounts.set(key, { count: 1, reset: now + RATE_LIMIT_WINDOW })
-    return { allowed: true, remaining: RATE_LIMIT_MAX - 1, reset: now + RATE_LIMIT_WINDOW }
+    requestCounts.set(key, { count: 1, reset: now + RATE_LIMIT_WINDOW });
+    return { allowed: true, remaining: RATE_LIMIT_MAX - 1, reset: now + RATE_LIMIT_WINDOW };
   }
   
-  const data = requestCounts.get(key)
+  const data = requestCounts.get(key);
   if (now > data.reset) {
-    requestCounts.set(key, { count: 1, reset: now + RATE_LIMIT_WINDOW })
-    return { allowed: true, remaining: RATE_LIMIT_MAX - 1, reset: now + RATE_LIMIT_WINDOW }
+    requestCounts.set(key, { count: 1, reset: now + RATE_LIMIT_WINDOW });
+    return { allowed: true, remaining: RATE_LIMIT_MAX - 1, reset: now + RATE_LIMIT_WINDOW };
   }
   
   if (data.count >= RATE_LIMIT_MAX) {
-    return { allowed: false, remaining: 0, reset: data.reset }
+    return { allowed: false, remaining: 0, reset: data.reset };
   }
   
-  data.count++
-  return { allowed: true, remaining: RATE_LIMIT_MAX - data.count, reset: data.reset }
+  data.count++;
+  return { allowed: true, remaining: RATE_LIMIT_MAX - data.count, reset: data.reset };
 }
 
 // ─── SECURITY HELPERS ─────────────────────────────────────────────────────
 
 function sanitizeInput(text) {
-  if (typeof text !== "string") return ""
+  if (typeof text !== 'string') return '';
   return text
-    .replace(/^<system>/gi, "<_system>")
-    .replace(/^<\/system>/gi, "</_system>")
-    .replace(/\x00/g, "")
-    .slice(0, 100000)
+    .replace(/^<system>/gi, '<_system>')
+    .replace(/^<\/system>/gi, '</_system>')
+    // eslint-disable-next-line no-control-regex
+    .replace(/\x00/g, '')
+    .slice(0, 100000);
 }
 
 function sanitizeOutput(text) {
-  if (typeof text !== "string") return ""
-  return text.slice(0, 500000)
+  if (typeof text !== 'string') return '';
+  return text.slice(0, 500000);
 }
 
 function deriveSessionKey(headerValue) {
-  if (!headerValue || typeof headerValue !== "string") {
-    return "default"
+  if (!headerValue || typeof headerValue !== 'string') {
+    return 'default';
   }
-  const sanitized = headerValue.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64)
-  return sanitized || "default"
+  const sanitized = headerValue.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+  return sanitized || 'default';
 }
 
 function validateAuth(req) {
-  const authHeader = req.headers["authorization"]
-  if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    throw new Error("Missing or invalid Authorization header")
+  const authHeader = req.headers['authorization'];
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    throw new Error('Missing or invalid Authorization header');
   }
-  const token = authHeader.slice(7)
+  const token = authHeader.slice(7);
   if (token !== BRIDGE_AUTH_TOKEN) {
-    throw new Error("Invalid auth token")
+    throw new Error('Invalid auth token');
   }
 }
 
 function getCorsOrigin(req) {
-  const origin = req.headers["origin"]
-  if (!origin) return "*"
+  const origin = req.headers['origin'];
+  if (!origin) return '*';
   if (ALLOWED_ORIGINS.length > 0) {
-    return ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0]
+    return ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
   }
-  return "*"
+  return '*';
 }
 
 function addSecurityHeaders(res) {
-  res.setHeader("X-Content-Type-Options", "nosniff")
-  res.setHeader("X-Frame-Options", "DENY")
-  res.setHeader("X-XSS-Protection", "1; mode=block")
-  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin")
-  res.setHeader("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
-  res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
-  res.setHeader("Content-Security-Policy", "default-src 'self'")
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('X-XSS-Protection', '1; mode=block');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
+  res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  res.setHeader('Content-Security-Policy', 'default-src \'self\'');
 }
 
 // ─── OPENCODE CLIENT SETUP ─────────────────────────────────────────────────
 
-console.log("🚀 Starting OpenCode server...")
+console.log('🚀 Starting OpenCode server...');
 
 const { client, server: ocServer } = await createOpencode({
   config: {
@@ -254,146 +255,146 @@ const { client, server: ocServer } = await createOpencode({
       }
     }
   }
-})
+});
 
-console.log(`✅ OpenCode server ready at: ${ocServer.url}`)
+console.log(`✅ OpenCode server ready at: ${ocServer.url}`);
 
 // Session pool — reuse sessions per conversation to preserve context
-const sessions = new Map()
+const sessions = new Map();
 
 async function getOrCreateSession(sessionKey) {
-  if (sessions.has(sessionKey)) return sessions.get(sessionKey)
-  const s = await client.session.create({ body: { title: `bridge-${sessionKey}` } })
-  const id = s.data.id
-  sessions.set(sessionKey, id)
-  console.log(`📝 New session: ${id} (key: ${sessionKey})`)
-  return id
+  if (sessions.has(sessionKey)) return sessions.get(sessionKey);
+  const s = await client.session.create({ body: { title: `bridge-${sessionKey}` } });
+  const id = s.data.id;
+  sessions.set(sessionKey, id);
+  console.log(`📝 New session: ${id} (key: ${sessionKey})`);
+  return id;
 }
 
 // ─── FORMAT CONVERTERS ─────────────────────────────────────────────────────
 
 function messagesToText(messages, system) {
-  const lines = []
-  if (system) lines.push(`<system>\n${sanitizeInput(system)}\n</system>\n`)
+  const lines = [];
+  if (system) lines.push(`<system>\n${sanitizeInput(system)}\n</system>\n`);
   for (const msg of messages) {
-    const role = msg.role === "assistant" ? "Assistant" : "Human"
+    const role = msg.role === 'assistant' ? 'Assistant' : 'Human';
     const content = Array.isArray(msg.content)
-      ? msg.content.filter(c => c.type === "text").map(c => sanitizeInput(c.text)).join("\n")
-      : sanitizeInput(msg.content ?? "")
-    lines.push(`${role}: ${content}`)
+      ? msg.content.filter(c => c.type === 'text').map(c => sanitizeInput(c.text)).join('\n')
+      : sanitizeInput(msg.content ?? '');
+    lines.push(`${role}: ${content}`);
   }
-  return lines.join("\n\n")
+  return lines.join('\n\n');
 }
 
 function* buildSSEEvents(messageId, model, parts) {
   yield {
-    type: "message_start",
+    type: 'message_start',
     message: {
       id: messageId,
-      type: "message",
-      role: "assistant",
+      type: 'message',
+      role: 'assistant',
       content: [],
       model,
       stop_reason: null,
       stop_sequence: null,
       usage: { input_tokens: 0, output_tokens: 0 }
     }
-  }
+  };
 
-  yield { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } }
-  yield { type: "ping" }
+  yield { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } };
+  yield { type: 'ping' };
 
-  let totalText = ""
+  let totalText = '';
   for (const part of parts) {
-    if (part.type === "text" && part.text) {
-      totalText += sanitizeOutput(part.text)
+    if (part.type === 'text' && part.text) {
+      totalText += sanitizeOutput(part.text);
       yield {
-        type: "content_block_delta",
+        type: 'content_block_delta',
         index: 0,
-        delta: { type: "text_delta", text: part.text }
-      }
+        delta: { type: 'text_delta', text: part.text }
+      };
     }
   }
 
-  yield { type: "content_block_stop", index: 0 }
+  yield { type: 'content_block_stop', index: 0 };
 
   yield {
-    type: "message_delta",
-    delta: { stop_reason: "end_turn", stop_sequence: null },
+    type: 'message_delta',
+    delta: { stop_reason: 'end_turn', stop_sequence: null },
     usage: { output_tokens: Math.ceil(totalText.length / 4) }
-  }
+  };
 
-  yield { type: "message_stop" }
+  yield { type: 'message_stop' };
 }
 
 function buildResponse(messageId, model, parts) {
   const text = parts
-    .filter(p => p.type === "text")
+    .filter(p => p.type === 'text')
     .map(p => sanitizeOutput(p.text))
-    .join("")
+    .join('');
 
   return {
     id: messageId,
-    type: "message",
-    role: "assistant",
-    content: [{ type: "text", text }],
+    type: 'message',
+    role: 'assistant',
+    content: [{ type: 'text', text }],
     model,
-    stop_reason: "end_turn",
+    stop_reason: 'end_turn',
     stop_sequence: null,
     usage: {
       input_tokens: 0,
       output_tokens: Math.ceil(text.length / 4)
     }
-  }
+  };
 }
 
 // ─── SWAGGER UI & OPENAPI SPEC ─────────────────────────────────────────────
 
 const openApiSpec = {
-  openapi: "3.0.3",
+  openapi: '3.0.3',
   info: {
-    title: "OpenCode → Anthropic Bridge API",
-    description: "A secure bridge enabling Claude Code CLI to use OpenCode's free AI models through an Anthropic-compatible API.",
-    version: "1.0.0",
+    title: 'OpenCode → Anthropic Bridge API',
+    description: 'A secure bridge enabling Claude Code CLI to use OpenCode\'s free AI models through an Anthropic-compatible API.',
+    version: '1.0.0',
     contact: {
-      name: "OpenCode Bridge",
-      url: "https://github.com/yourusername/opencode-anthropic-bridge"
+      name: 'OpenCode Bridge',
+      url: 'https://github.com/yourusername/opencode-anthropic-bridge'
     },
     license: {
-      name: "MIT",
-      url: "https://opensource.org/licenses/MIT"
+      name: 'MIT',
+      url: 'https://opensource.org/licenses/MIT'
     }
   },
   servers: [
-    { url: "/", description: "Current server" }
+    { url: '/', description: 'Current server' }
   ],
   tags: [
-    { name: "Health", description: "Health and status endpoints" },
-    { name: "Models", description: "Available AI models" },
-    { name: "Messages", description: "Message creation and streaming" },
-    { name: "Analytics", description: "Usage analytics and metrics" },
-    { name: "Sessions", description: "Session management" }
+    { name: 'Health', description: 'Health and status endpoints' },
+    { name: 'Models', description: 'Available AI models' },
+    { name: 'Messages', description: 'Message creation and streaming' },
+    { name: 'Analytics', description: 'Usage analytics and metrics' },
+    { name: 'Sessions', description: 'Session management' }
   ],
   paths: {
-    "/": {
+    '/': {
       get: {
-        tags: ["Health"],
-        summary: "Health check",
-        description: "Check if the bridge server is running and get basic status information.",
+        tags: ['Health'],
+        summary: 'Health check',
+        description: 'Check if the bridge server is running and get basic status information.',
         responses: {
-          "200": {
-            description: "Server is healthy",
+          '200': {
+            description: 'Server is healthy',
             content: {
-              "application/json": {
+              'application/json': {
                 schema: {
-                  type: "object",
+                  type: 'object',
                   properties: {
-                    status: { type: "string", example: "healthy" },
-                    bridge: { type: "string", example: "opencode → anthropic" },
-                    model: { type: "string", example: "opencode/minimax-m2.5-free" },
-                    sessions: { type: "integer", example: 5 },
-                    uptime: { type: "string", example: "2h 34m" },
-                    version: { type: "string", example: "1.0.0" }
+                    status: { type: 'string', example: 'healthy' },
+                    bridge: { type: 'string', example: 'opencode → anthropic' },
+                    model: { type: 'string', example: 'opencode/minimax-m2.5-free' },
+                    sessions: { type: 'integer', example: 5 },
+                    uptime: { type: 'string', example: '2h 34m' },
+                    version: { type: 'string', example: '1.0.0' }
                   }
                 }
               }
@@ -402,29 +403,29 @@ const openApiSpec = {
         }
       }
     },
-    "/v1/models": {
+    '/v1/models': {
       get: {
-        tags: ["Models"],
-        summary: "List available models",
-        description: "Get a list of available AI models (for Claude Code compatibility).",
+        tags: ['Models'],
+        summary: 'List available models',
+        description: 'Get a list of available AI models (for Claude Code compatibility).',
         security: [{ bearerAuth: [] }],
         responses: {
-          "200": {
-            description: "List of models",
+          '200': {
+            description: 'List of models',
             content: {
-              "application/json": {
+              'application/json': {
                 schema: {
-                  type: "object",
+                  type: 'object',
                   properties: {
                     data: {
-                      type: "array",
+                      type: 'array',
                       items: {
-                        type: "object",
+                        type: 'object',
                         properties: {
-                          id: { type: "string" },
-                          object: { type: "string", example: "model" },
-                          created: { type: "integer" },
-                          owned_by: { type: "string" }
+                          id: { type: 'string' },
+                          object: { type: 'string', example: 'model' },
+                          created: { type: 'integer' },
+                          owned_by: { type: 'string' }
                         }
                       }
                     }
@@ -433,50 +434,50 @@ const openApiSpec = {
               }
             }
           },
-          "401": { description: "Unauthorized" }
+          '401': { description: 'Unauthorized' }
         }
       }
     },
-    "/v1/messages": {
+    '/v1/messages': {
       post: {
-        tags: ["Messages"],
-        summary: "Create a message",
-        description: "Send a message to the AI model and get a response. Supports streaming.",
+        tags: ['Messages'],
+        summary: 'Create a message',
+        description: 'Send a message to the AI model and get a response. Supports streaming.',
         security: [{ bearerAuth: [] }],
         requestBody: {
           required: true,
           content: {
-            "application/json": {
+            'application/json': {
               schema: {
-                type: "object",
-                required: ["messages"],
+                type: 'object',
+                required: ['messages'],
                 properties: {
                   model: { 
-                    type: "string", 
-                    description: "Model ID (mapped to free model)",
-                    example: "claude-3-5-sonnet-20241022"
+                    type: 'string', 
+                    description: 'Model ID (mapped to free model)',
+                    example: 'claude-3-5-sonnet-20241022'
                   },
                   messages: {
-                    type: "array",
-                    description: "Array of message objects",
+                    type: 'array',
+                    description: 'Array of message objects',
                     items: {
-                      type: "object",
+                      type: 'object',
                       properties: {
                         role: { 
-                          type: "string", 
-                          enum: ["user", "assistant"],
-                          description: "Message role"
+                          type: 'string', 
+                          enum: ['user', 'assistant'],
+                          description: 'Message role'
                         },
                         content: {
                           oneOf: [
-                            { type: "string" },
+                            { type: 'string' },
                             {
-                              type: "array",
+                              type: 'array',
                               items: {
-                                type: "object",
+                                type: 'object',
                                 properties: {
-                                  type: { type: "string", example: "text" },
-                                  text: { type: "string" }
+                                  type: { type: 'string', example: 'text' },
+                                  text: { type: 'string' }
                                 }
                               }
                             }
@@ -486,17 +487,17 @@ const openApiSpec = {
                     }
                   },
                   system: { 
-                    type: "string", 
-                    description: "System prompt" 
+                    type: 'string', 
+                    description: 'System prompt' 
                   },
                   stream: { 
-                    type: "boolean", 
+                    type: 'boolean', 
                     default: false,
-                    description: "Enable streaming response"
+                    description: 'Enable streaming response'
                   },
                   max_tokens: { 
-                    type: "integer",
-                    description: "Maximum tokens in response"
+                    type: 'integer',
+                    description: 'Maximum tokens in response'
                   }
                 }
               }
@@ -504,79 +505,79 @@ const openApiSpec = {
           }
         },
         responses: {
-          "200": {
-            description: "Successful response",
+          '200': {
+            description: 'Successful response',
             content: {
-              "application/json": {
+              'application/json': {
                 schema: {
-                  type: "object",
+                  type: 'object',
                   properties: {
-                    id: { type: "string" },
-                    type: { type: "string", example: "message" },
-                    role: { type: "string", example: "assistant" },
+                    id: { type: 'string' },
+                    type: { type: 'string', example: 'message' },
+                    role: { type: 'string', example: 'assistant' },
                     content: {
-                      type: "array",
+                      type: 'array',
                       items: {
-                        type: "object",
+                        type: 'object',
                         properties: {
-                          type: { type: "string", example: "text" },
-                          text: { type: "string" }
+                          type: { type: 'string', example: 'text' },
+                          text: { type: 'string' }
                         }
                       }
                     },
-                    model: { type: "string" },
-                    stop_reason: { type: "string" },
+                    model: { type: 'string' },
+                    stop_reason: { type: 'string' },
                     usage: {
-                      type: "object",
+                      type: 'object',
                       properties: {
-                        input_tokens: { type: "integer" },
-                        output_tokens: { type: "integer" }
+                        input_tokens: { type: 'integer' },
+                        output_tokens: { type: 'integer' }
                       }
                     }
                   }
                 }
               },
-              "text/event-stream": {
+              'text/event-stream': {
                 schema: {
-                  type: "string",
-                  description: "Server-Sent Events stream"
+                  type: 'string',
+                  description: 'Server-Sent Events stream'
                 }
               }
             }
           },
-          "401": { description: "Unauthorized" },
-          "413": { description: "Request too large" },
-          "429": { description: "Rate limit exceeded" },
-          "500": { description: "Internal server error" }
+          '401': { description: 'Unauthorized' },
+          '413': { description: 'Request too large' },
+          '429': { description: 'Rate limit exceeded' },
+          '500': { description: 'Internal server error' }
         }
       }
     },
-    "/api/analytics": {
+    '/api/analytics': {
       get: {
-        tags: ["Analytics"],
-        summary: "Get usage analytics",
-        description: "Get detailed usage statistics and metrics.",
+        tags: ['Analytics'],
+        summary: 'Get usage analytics',
+        description: 'Get detailed usage statistics and metrics.',
         security: [{ bearerAuth: [] }],
         responses: {
-          "200": {
-            description: "Analytics data",
+          '200': {
+            description: 'Analytics data',
             content: {
-              "application/json": {
+              'application/json': {
                 schema: {
-                  type: "object",
+                  type: 'object',
                   properties: {
-                    uptime: { type: "integer" },
-                    totalRequests: { type: "integer" },
+                    uptime: { type: 'integer' },
+                    totalRequests: { type: 'integer' },
                     totalTokens: {
-                      type: "object",
+                      type: 'object',
                       properties: {
-                        input: { type: "integer" },
-                        output: { type: "integer" }
+                        input: { type: 'integer' },
+                        output: { type: 'integer' }
                       }
                     },
-                    activeSessions: { type: "integer" },
-                    requestsByModel: { type: "object" },
-                    requestsByHour: { type: "object" }
+                    activeSessions: { type: 'integer' },
+                    requestsByModel: { type: 'object' },
+                    requestsByHour: { type: 'object' }
                   }
                 }
               }
@@ -585,35 +586,35 @@ const openApiSpec = {
         }
       }
     },
-    "/api/sessions": {
+    '/api/sessions': {
       get: {
-        tags: ["Sessions"],
-        summary: "List active sessions",
-        description: "Get information about active conversation sessions.",
+        tags: ['Sessions'],
+        summary: 'List active sessions',
+        description: 'Get information about active conversation sessions.',
         security: [{ bearerAuth: [] }],
         responses: {
-          "200": {
-            description: "List of sessions",
+          '200': {
+            description: 'List of sessions',
             content: {
-              "application/json": {
+              'application/json': {
                 schema: {
-                  type: "object",
+                  type: 'object',
                   properties: {
                     sessions: {
-                      type: "array",
+                      type: 'array',
                       items: {
-                        type: "object",
+                        type: 'object',
                         properties: {
-                          key: { type: "string" },
-                          requests: { type: "integer" },
+                          key: { type: 'string' },
+                          requests: { type: 'integer' },
                           tokens: {
-                            type: "object",
+                            type: 'object',
                             properties: {
-                              input: { type: "integer" },
-                              output: { type: "integer" }
+                              input: { type: 'integer' },
+                              output: { type: 'integer' }
                             }
                           },
-                          lastSeen: { type: "string", format: "date-time" }
+                          lastSeen: { type: 'string', format: 'date-time' }
                         }
                       }
                     }
@@ -629,14 +630,14 @@ const openApiSpec = {
   components: {
     securitySchemes: {
       bearerAuth: {
-        type: "http",
-        scheme: "bearer",
-        bearerFormat: "token",
-        description: "Enter your BRIDGE_AUTH_TOKEN"
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'token',
+        description: 'Enter your BRIDGE_AUTH_TOKEN'
       }
     }
   }
-}
+};
 
 const swaggerUIHtml = `<!DOCTYPE html>
 <html lang="en">
@@ -669,7 +670,7 @@ const swaggerUIHtml = `<!DOCTYPE html>
     };
   </script>
 </body>
-</html>`
+</html>`;
 
 // ─── DASHBOARD HTML ────────────────────────────────────────────────────────
 
@@ -974,288 +975,288 @@ const dashboardHtml = `<!DOCTYPE html>
     setInterval(fetchAnalytics, 5000);
   </script>
 </body>
-</html>`
+</html>`;
 
 // ─── HTTP SERVER ───────────────────────────────────────────────────────────
 
-const MAX_REQUEST_SIZE = 1024 * 1024 // 1MB
+const MAX_REQUEST_SIZE = 1024 * 1024; // 1MB
 
 const httpServer = http.createServer(async (req, res) => {
-  const url = new URL(req.url, `http://${req.headers.host}`)
+  const url = new URL(req.url, `http://${req.headers.host}`);
 
-  addSecurityHeaders(res)
-  res.setHeader("Access-Control-Allow-Origin", getCorsOrigin(req))
-  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS, DELETE")
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, x-api-key, anthropic-version, anthropic-beta, x-session-id")
-  res.setHeader("Access-Control-Allow-Credentials", "true")
+  addSecurityHeaders(res);
+  res.setHeader('Access-Control-Allow-Origin', getCorsOrigin(req));
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS, DELETE');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-api-key, anthropic-version, anthropic-beta, x-session-id');
+  res.setHeader('Access-Control-Allow-Credentials', 'true');
 
-  if (req.method === "OPTIONS") {
-    res.writeHead(204)
-    return res.end()
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204);
+    return res.end();
   }
 
   // ── Dashboard ─────────────────────────────────────────────────────────────
-  if (DASHBOARD_ENABLED && url.pathname === "/") {
-    res.writeHead(200, { "Content-Type": "text/html" })
-    return res.end(dashboardHtml)
+  if (DASHBOARD_ENABLED && url.pathname === '/') {
+    res.writeHead(200, { 'Content-Type': 'text/html' });
+    return res.end(dashboardHtml);
   }
 
   // ── Swagger UI ────────────────────────────────────────────────────────────
-  if (SWAGGER_ENABLED && url.pathname === "/docs") {
-    res.writeHead(200, { "Content-Type": "text/html" })
-    return res.end(swaggerUIHtml)
+  if (SWAGGER_ENABLED && url.pathname === '/docs') {
+    res.writeHead(200, { 'Content-Type': 'text/html' });
+    return res.end(swaggerUIHtml);
   }
 
   // ── OpenAPI Spec ──────────────────────────────────────────────────────────
-  if (url.pathname === "/api/openapi.json") {
-    res.writeHead(200, { "Content-Type": "application/json" })
-    return res.end(JSON.stringify(openApiSpec, null, 2))
+  if (url.pathname === '/api/openapi.json') {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify(openApiSpec, null, 2));
   }
 
   // ── Assets (Logo) ─────────────────────────────────────────────────────────
-  if (url.pathname.startsWith("/assets/")) {
-    const assetPath = join(__dirname, url.pathname)
+  if (url.pathname.startsWith('/assets/')) {
+    const assetPath = join(__dirname, url.pathname);
     if (existsSync(assetPath)) {
-      const ext = assetPath.split('.').pop()
-      const contentType = ext === 'png' ? 'image/png' : 'application/octet-stream'
-      res.writeHead(200, { "Content-Type": contentType })
-      return res.end(readFileSync(assetPath))
+      const ext = assetPath.split('.').pop();
+      const contentType = ext === 'png' ? 'image/png' : 'application/octet-stream';
+      res.writeHead(200, { 'Content-Type': contentType });
+      return res.end(readFileSync(assetPath));
     }
-    res.writeHead(404)
-    return res.end("Not found")
+    res.writeHead(404);
+    return res.end('Not found');
   }
 
   // ── Health check ──────────────────────────────────────────────────────────
-  if (req.method === "GET" && url.pathname === "/health") {
-    res.writeHead(200, { "Content-Type": "application/json" })
+  if (req.method === 'GET' && url.pathname === '/health') {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
     return res.end(JSON.stringify({
-      status: "healthy",
-      bridge: "opencode → anthropic",
+      status: 'healthy',
+      bridge: 'opencode → anthropic',
       model: `${FREE_PROVIDER_ID}/${FREE_MODEL_ID}`,
       sessions: sessions.size,
       uptime: formatUptime(Date.now() - analytics.startTime),
-      version: "1.0.0"
-    }))
+      version: '1.0.0'
+    }));
   }
 
   // ── Analytics API ─────────────────────────────────────────────────────────
-  if (req.method === "GET" && url.pathname === "/api/analytics") {
+  if (req.method === 'GET' && url.pathname === '/api/analytics') {
     try {
-      validateAuth(req)
+      validateAuth(req);
     } catch (err) {
-      res.writeHead(401, { "Content-Type": "application/json" })
-      return res.end(JSON.stringify({ error: "Unauthorized", message: err.message }))
+      res.writeHead(401, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ error: 'Unauthorized', message: err.message }));
     }
     
-    res.writeHead(200, { "Content-Type": "application/json" })
-    return res.end(JSON.stringify(getAnalytics()))
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify(getAnalytics()));
   }
 
   // ── Sessions API ──────────────────────────────────────────────────────────
-  if (req.method === "GET" && url.pathname === "/api/sessions") {
+  if (req.method === 'GET' && url.pathname === '/api/sessions') {
     try {
-      validateAuth(req)
+      validateAuth(req);
     } catch (err) {
-      res.writeHead(401, { "Content-Type": "application/json" })
-      return res.end(JSON.stringify({ error: "Unauthorized", message: err.message }))
+      res.writeHead(401, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ error: 'Unauthorized', message: err.message }));
     }
     
-    res.writeHead(200, { "Content-Type": "application/json" })
+    res.writeHead(200, { 'Content-Type': 'application/json' });
     return res.end(JSON.stringify({
       sessions: Array.from(analytics.sessions.entries()).map(([key, data]) => ({
-        key: key.slice(0, 8) + "...",
+        key: key.slice(0, 8) + '...',
         requests: data.requests,
         tokens: data.tokens,
         firstSeen: new Date(data.firstSeen).toISOString(),
         lastSeen: new Date(data.lastSeen).toISOString()
       }))
-    }))
+    }));
   }
 
   // ── Models list (Claude Code calls this on startup) ───────────────────────
-  if (req.method === "GET" && url.pathname === "/v1/models") {
+  if (req.method === 'GET' && url.pathname === '/v1/models') {
     try {
-      validateAuth(req)
+      validateAuth(req);
     } catch (err) {
-      res.writeHead(401, { "Content-Type": "application/json" })
-      return res.end(JSON.stringify({ error: "Unauthorized", message: err.message }))
+      res.writeHead(401, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ error: 'Unauthorized', message: err.message }));
     }
     
-    res.writeHead(200, { "Content-Type": "application/json" })
+    res.writeHead(200, { 'Content-Type': 'application/json' });
     return res.end(JSON.stringify({
       data: Object.keys(MODEL_MAP).map(id => ({
         id,
-        object: "model",
+        object: 'model',
         created: 1700000000,
-        owned_by: "opencode-bridge"
+        owned_by: 'opencode-bridge'
       }))
-    }))
+    }));
   }
 
   // ── Messages endpoint ─────────────────────────────────────────────────────
-  if (req.method === "POST" && url.pathname === "/v1/messages") {
+  if (req.method === 'POST' && url.pathname === '/v1/messages') {
     try {
-      validateAuth(req)
+      validateAuth(req);
     } catch (err) {
-      res.writeHead(401, { "Content-Type": "application/json" })
-      return res.end(JSON.stringify({ error: "Unauthorized", message: err.message }))
+      res.writeHead(401, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ error: 'Unauthorized', message: err.message }));
     }
 
     // Parse request body with size limit
-    let body = ""
-    let size = 0
+    let body = '';
+    let size = 0;
     try {
       for await (const chunk of req) {
-        size += chunk.length
+        size += chunk.length;
         if (size > MAX_REQUEST_SIZE) {
-          res.writeHead(413, { "Content-Type": "application/json" })
-          return res.end(JSON.stringify({ error: "Request too large" }))
+          res.writeHead(413, { 'Content-Type': 'application/json' });
+          return res.end(JSON.stringify({ error: 'Request too large' }));
         }
-        body += chunk
+        body += chunk;
       }
     } catch {
-      res.writeHead(400, { "Content-Type": "application/json" })
-      return res.end(JSON.stringify({ error: "Invalid request" }))
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ error: 'Invalid request' }));
     }
 
-    let payload
+    let payload;
     try {
-      payload = JSON.parse(body)
+      payload = JSON.parse(body);
     } catch {
-      res.writeHead(400, { "Content-Type": "application/json" })
-      return res.end(JSON.stringify({ error: "Invalid JSON" }))
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ error: 'Invalid JSON' }));
     }
 
-    const { messages = [], system, stream = false, model: reqModel } = payload
-    const messageId = `msg_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`
-    const resolvedModel = reqModel || Object.keys(MODEL_MAP)[0]
+    const { messages = [], system, stream = false, model: reqModel } = payload;
+    const messageId = `msg_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+    const resolvedModel = reqModel || Object.keys(MODEL_MAP)[0];
 
-    console.log(`\n📨 [${new Date().toISOString()}] ${reqModel} → ${FREE_PROVIDER_ID}/${FREE_MODEL_ID} | stream=${stream}`)
+    console.log(`\n📨 [${new Date().toISOString()}] ${reqModel} → ${FREE_PROVIDER_ID}/${FREE_MODEL_ID} | stream=${stream}`);
 
-    const sessionKey = deriveSessionKey(req.headers["x-session-id"])
+    const sessionKey = deriveSessionKey(req.headers['x-session-id']);
 
     // Check rate limit
-    const rateLimit = checkRateLimit(sessionKey)
+    const rateLimit = checkRateLimit(sessionKey);
     if (!rateLimit.allowed) {
-      trackRequest(sessionKey, resolvedModel, 0, 0, new Error("Rate limit exceeded"))
+      trackRequest(sessionKey, resolvedModel, 0, 0, new Error('Rate limit exceeded'));
       res.writeHead(429, { 
-        "Content-Type": "application/json",
-        "X-RateLimit-Limit": RATE_LIMIT_MAX,
-        "X-RateLimit-Remaining": 0,
-        "X-RateLimit-Reset": Math.ceil(rateLimit.reset / 1000)
-      })
+        'Content-Type': 'application/json',
+        'X-RateLimit-Limit': RATE_LIMIT_MAX,
+        'X-RateLimit-Remaining': 0,
+        'X-RateLimit-Reset': Math.ceil(rateLimit.reset / 1000)
+      });
       return res.end(JSON.stringify({ 
-        error: "Rate limit exceeded",
+        error: 'Rate limit exceeded',
         retry_after: Math.ceil((rateLimit.reset - Date.now()) / 1000)
-      }))
+      }));
     }
 
     // Get/create OpenCode session
-    let sessionId
+    let sessionId;
     try {
-      sessionId = await getOrCreateSession(sessionKey)
+      sessionId = await getOrCreateSession(sessionKey);
     } catch (err) {
-      console.error("❌ Session error:", err.message)
-      trackRequest(sessionKey, resolvedModel, 0, 0, err)
-      res.writeHead(500, { "Content-Type": "application/json" })
+      console.error('❌ Session error:', err.message);
+      trackRequest(sessionKey, resolvedModel, 0, 0, err);
+      res.writeHead(500, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify({
-        type: "error",
-        error: { type: "session_error", message: "Failed to create session" }
-      }))
+        type: 'error',
+        error: { type: 'session_error', message: 'Failed to create session' }
+      }));
     }
 
     // Convert messages to prompt text
-    const promptText = messagesToText(messages, system)
-    const inputTokens = Math.ceil(promptText.length / 4)
+    const promptText = messagesToText(messages, system);
+    const inputTokens = Math.ceil(promptText.length / 4);
 
     // Call OpenCode
-    let parts = []
+    let parts = [];
     try {
       const result = await client.session.prompt({
         path: { id: sessionId },
         body: {
           model: { providerID: FREE_PROVIDER_ID, modelID: FREE_MODEL_ID },
-          parts: [{ type: "text", text: promptText }],
+          parts: [{ type: 'text', text: promptText }],
         },
-      })
-      parts = result.data?.parts ?? []
-      console.log(`✅ Got ${parts.filter(p => p.type === "text").length} text part(s)`)
+      });
+      parts = result.data?.parts ?? [];
+      console.log(`✅ Got ${parts.filter(p => p.type === 'text').length} text part(s)`);
     } catch (err) {
-      console.error("❌ OpenCode error:", err.message)
-      trackRequest(sessionKey, resolvedModel, inputTokens, 0, err)
-      res.writeHead(500, { "Content-Type": "application/json" })
+      console.error('❌ OpenCode error:', err.message);
+      trackRequest(sessionKey, resolvedModel, inputTokens, 0, err);
+      res.writeHead(500, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify({
-        type: "error",
-        error: { type: "api_error", message: "An error occurred processing your request" }
-      }))
+        type: 'error',
+        error: { type: 'api_error', message: 'An error occurred processing your request' }
+      }));
     }
 
     // Calculate output tokens
-    const outputText = parts.filter(p => p.type === "text").map(p => p.text).join("")
-    const outputTokens = Math.ceil(outputText.length / 4)
+    const outputText = parts.filter(p => p.type === 'text').map(p => p.text).join('');
+    const outputTokens = Math.ceil(outputText.length / 4);
 
     // Track analytics
-    trackRequest(sessionKey, resolvedModel, inputTokens, outputTokens)
+    trackRequest(sessionKey, resolvedModel, inputTokens, outputTokens);
 
     // ── Streaming response ──────────────────────────────────────────────────
     if (stream) {
       res.writeHead(200, {
-        "Content-Type": "text/event-stream",
-        "Cache-Control": "no-cache",
-        "Connection": "keep-alive",
-        "X-Accel-Buffering": "no",
-        "X-RateLimit-Limit": RATE_LIMIT_MAX,
-        "X-RateLimit-Remaining": rateLimit.remaining,
-        "X-RateLimit-Reset": Math.ceil(rateLimit.reset / 1000)
-      })
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache',
+        'Connection': 'keep-alive',
+        'X-Accel-Buffering': 'no',
+        'X-RateLimit-Limit': RATE_LIMIT_MAX,
+        'X-RateLimit-Remaining': rateLimit.remaining,
+        'X-RateLimit-Reset': Math.ceil(rateLimit.reset / 1000)
+      });
 
       for (const event of buildSSEEvents(messageId, resolvedModel, parts)) {
-        res.write(`event: ${event.type}\n`)
-        res.write(`data: ${JSON.stringify(event)}\n\n`)
+        res.write(`event: ${event.type}\n`);
+        res.write(`data: ${JSON.stringify(event)}\n\n`);
       }
-      return res.end()
+      return res.end();
     }
 
     // ── Non-streaming response ──────────────────────────────────────────────
-    const response = buildResponse(messageId, resolvedModel, parts)
+    const response = buildResponse(messageId, resolvedModel, parts);
     res.writeHead(200, { 
-      "Content-Type": "application/json",
-      "X-RateLimit-Limit": RATE_LIMIT_MAX,
-      "X-RateLimit-Remaining": rateLimit.remaining,
-      "X-RateLimit-Reset": Math.ceil(rateLimit.reset / 1000)
-    })
-    return res.end(JSON.stringify(response))
+      'Content-Type': 'application/json',
+      'X-RateLimit-Limit': RATE_LIMIT_MAX,
+      'X-RateLimit-Remaining': rateLimit.remaining,
+      'X-RateLimit-Reset': Math.ceil(rateLimit.reset / 1000)
+    });
+    return res.end(JSON.stringify(response));
   }
 
   // 404
-  res.writeHead(404, { "Content-Type": "application/json" })
-  res.end(JSON.stringify({ error: "Not found", path: url.pathname }))
-})
+  res.writeHead(404, { 'Content-Type': 'application/json' });
+  res.end(JSON.stringify({ error: 'Not found', path: url.pathname }));
+});
 
 httpServer.listen(PORT, HOST, () => {
-  console.log(`\n${"─".repeat(60)}`)
-  console.log(`🌉 OpenCode → Anthropic Bridge (Enterprise Edition)`)
-  console.log(`${"─".repeat(60)}`)
-  console.log(`📡 Server:     http://${HOST}:${PORT}`)
-  console.log(`📊 Dashboard:  http://${HOST}:${PORT}/`)
-  console.log(`📚 API Docs:   http://${HOST}:${PORT}/docs`)
-  console.log(`🏥 Health:     http://${HOST}:${PORT}/health`)
-  console.log(`🤖 Model:      ${FREE_PROVIDER_ID}/${FREE_MODEL_ID}`)
-  console.log(`${"─".repeat(60)}`)
-  console.log(`\nEnvironment:`)
-  console.log(`  Dashboard:  ${DASHBOARD_ENABLED ? '✅ Enabled' : '❌ Disabled'}`)
-  console.log(`  Swagger UI: ${SWAGGER_ENABLED ? '✅ Enabled' : '❌ Disabled'}`)
-  console.log(`\nQuick Start:`)
-  console.log(`  export OPENCODE_API_KEY=sk-xxx`)
-  console.log(`  export BRIDGE_AUTH_TOKEN=secret`)
-  console.log(`  ANTHROPIC_BASE_URL=http://${HOST}:${PORT} ANTHROPIC_AUTH_TOKEN=secret claude`)
-  console.log(`${"─".repeat(60)}\n`)
-})
+  console.log(`\n${'─'.repeat(60)}`);
+  console.log('🌉 OpenCode → Anthropic Bridge (Enterprise Edition)');
+  console.log(`${'─'.repeat(60)}`);
+  console.log(`📡 Server:     http://${HOST}:${PORT}`);
+  console.log(`📊 Dashboard:  http://${HOST}:${PORT}/`);
+  console.log(`📚 API Docs:   http://${HOST}:${PORT}/docs`);
+  console.log(`🏥 Health:     http://${HOST}:${PORT}/health`);
+  console.log(`🤖 Model:      ${FREE_PROVIDER_ID}/${FREE_MODEL_ID}`);
+  console.log(`${'─'.repeat(60)}`);
+  console.log('\nEnvironment:');
+  console.log(`  Dashboard:  ${DASHBOARD_ENABLED ? '✅ Enabled' : '❌ Disabled'}`);
+  console.log(`  Swagger UI: ${SWAGGER_ENABLED ? '✅ Enabled' : '❌ Disabled'}`);
+  console.log('\nQuick Start:');
+  console.log('  export OPENCODE_API_KEY=sk-xxx');
+  console.log('  export BRIDGE_AUTH_TOKEN=secret');
+  console.log(`  ANTHROPIC_BASE_URL=http://${HOST}:${PORT} ANTHROPIC_AUTH_TOKEN=secret claude`);
+  console.log(`${'─'.repeat(60)}\n`);
+});
 
 // Graceful shutdown
-process.on("SIGINT", () => {
-  console.log("\n👋 Shutting down gracefully...")
-  httpServer.close()
-  ocServer.close()
-  process.exit(0)
-})
+process.on('SIGINT', () => {
+  console.log('\n👋 Shutting down gracefully...');
+  httpServer.close();
+  ocServer.close();
+  process.exit(0);
+});
