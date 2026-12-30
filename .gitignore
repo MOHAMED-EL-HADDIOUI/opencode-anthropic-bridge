@@ -43,3 +43,6 @@ junit.xml
 tmp/
 temp/
 *.tmp
+
+# Credential-bearing environment exports
+.env.txt
