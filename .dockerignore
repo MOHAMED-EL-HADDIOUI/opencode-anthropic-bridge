@@ -6,8 +6,8 @@ Dockerfile
 .gitignore
 README.md
 .env
-.env.local
-.env.*.local
+.env.*
+.env.txt
 coverage
 .nyc_output
 tests
