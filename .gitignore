@@ -6,10 +6,11 @@ yarn-error.log*
 # package-lock.json - Keep this for CI/CD
 yarn.lock
 
-# Environment variables
+# Environment variables and local secrets
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+!.env.*.example
 
 # Build output
 dist/
