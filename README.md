@@ -87,7 +87,7 @@ cd opencode-anthropic-bridge
 npm install
 
 # Configure environment
-cp .env.txt .env
+cp .env.example .env
 # Edit .env with your OpenCode API key
 
 # Start the bridge
